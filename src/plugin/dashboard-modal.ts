@@ -1,4 +1,4 @@
-import { App, Component, Modal, setIcon, TFile } from "obsidian";
+import { App, Component, Modal, Notice, Scope, setIcon, TFile } from "obsidian";
 import type {
 	AnalysisSnapshot,
 	HealthHistoryPoint,
@@ -10,6 +10,10 @@ import {
 	AnalysisCancelledError,
 	KnowledgeDataService,
 } from "./data-service";
+import supportCoffee from "../assets/support-coffee.svg";
+import { KO_FI_URL } from "./settings-tab";
+import { classifyScore } from "../core/scoring";
+import { reviewAfterThirtyDays, reviewQueue } from "../core/review";
 import { calculateTooltipPosition } from "./tooltip-position";
 
 const PAGE_SIZE = 100;
@@ -26,7 +30,7 @@ interface ActiveMapTooltip {
 	tooltip: HTMLDivElement;
 }
 
-function statusLabel(status: HealthStatus): string {
+function statusLabel(status: HealthStatus | "orphan" | "thin"): string {
 	return status[0]?.toUpperCase() + status.slice(1);
 }
 
@@ -68,6 +72,9 @@ function appendIcon(parent: HTMLElement, icon: string, className: string): HTMLS
 export class KnowledgeHeatmapModal extends Modal {
 	private abortController: AbortController | undefined;
 	private renderScope: Component | undefined;
+	private snapshot: AnalysisSnapshot | undefined;
+	private lastDeferred: NoteHealth | undefined;
+	private closeDrawer: (() => void) | undefined;
 	private notesScope: Component | undefined;
 	private generation = 0;
 	private searchQuery = "";
@@ -84,6 +91,8 @@ export class KnowledgeHeatmapModal extends Modal {
 		private readonly dataService: KnowledgeDataService,
 		private readonly getSettings: () => KnowledgeHeatmapSettings,
 		private readonly getHistory: () => readonly HealthHistoryPoint[],
+		private readonly deferrals: ReadonlyMap<string, number>,
+		private readonly saveReviewDate: (path: string, until: number | undefined) => Promise<void>,
 		private readonly recordSnapshot: (snapshot: AnalysisSnapshot) => void,
 		private readonly onClosed: () => void,
 	) {
@@ -117,6 +126,7 @@ export class KnowledgeHeatmapModal extends Modal {
 		this.abortController?.abort();
 		this.abortController = new AbortController();
 		this.visibleLimit = PAGE_SIZE;
+		this.snapshot = undefined;
 		this.renderLoading(generation);
 
 		try {
@@ -187,19 +197,24 @@ export class KnowledgeHeatmapModal extends Modal {
 		scope.registerDomEvent(retryButton, "click", () => void this.refresh(true));
 	}
 
+	updateReviewQueue(): void {
+		if (!this.closed && this.snapshot) this.renderSnapshot(this.snapshot);
+	}
+
 	private renderSnapshot(snapshot: AnalysisSnapshot): void {
+		this.snapshot = snapshot;
 		const scope = this.resetRenderScope();
 		this.renderHeader(scope, snapshot);
-		this.renderSummary(scope, snapshot);
-		this.renderHistory(snapshot);
 
 		if (snapshot.summary.total === 0) {
 			this.renderEmptyState(snapshot);
 			return;
 		}
 
-		this.renderToolbar(scope, snapshot);
 		this.renderPriorityQueue(scope, snapshot);
+		this.renderSummary(scope, snapshot);
+		this.renderHistory(snapshot);
+		this.renderToolbar(scope, snapshot);
 		this.renderMapControls(scope, snapshot);
 		this.renderNotes(snapshot);
 		this.renderRunMetadata(snapshot);
@@ -211,12 +226,19 @@ export class KnowledgeHeatmapModal extends Modal {
 		const mark = brand.createDiv({ cls: "kh-brand-mark" });
 		appendIcon(mark, "activity", "kh-brand-icon");
 		const copy = brand.createDiv({ cls: "kh-brand-copy" });
-		copy.createEl("p", { text: "Local note intelligence" });
 		copy.createEl("h1", { text: "Knowledge heatmap" });
 		const actions = header.createDiv({ cls: "kh-header-actions" });
 		const privacy = actions.createSpan({ cls: "kh-local-badge" });
 		appendIcon(privacy, "shield-check", "kh-inline-icon");
 		privacy.createSpan({ text: "Stays in your vault" });
+		const support = actions.createEl("a", {
+			cls: "kh-support-link",
+			href: KO_FI_URL,
+			attr: { target: "_blank", rel: "noopener noreferrer" },
+		});
+		support.createEl("img", { attr: { src: supportCoffee, alt: "", width: "28", height: "28" } });
+		support.createSpan({ text: "Buy me a coffee on Ko-fi" });
+		appendIcon(support, "external-link", "kh-support-external");
 		const refreshButton = actions.createEl("button", {
 			cls: "kh-icon-button",
 			attr: { type: "button", "aria-label": "Recalculate all note health scores" },
@@ -235,7 +257,7 @@ export class KnowledgeHeatmapModal extends Modal {
 		] as const;
 		const overview = this.contentEl.createDiv({ cls: "kh-overview-grid" });
 		const hero = overview.createEl("button", {
-			cls: `kh-health-card${this.statusFilter === "all" ? " is-active" : ""}`,
+			cls: `kh-health-card kh-health-card--${classifyScore(snapshot.summary.averageScore)}${this.statusFilter === "all" ? " is-active" : ""}`,
 			attr: { type: "button", "aria-label": "Show all included notes" },
 		});
 		hero.style.setProperty("--kh-score-progress", `${snapshot.summary.averageScore * 3.6}deg`);
@@ -249,7 +271,7 @@ export class KnowledgeHeatmapModal extends Modal {
 		scoreRow.createSpan({ cls: "kh-score-total", text: "/100" });
 		const scoreLabel = snapshot.summary.averageScore >= 70 ? "Healthy" : snapshot.summary.averageScore >= 40 ? "Needs attention" : "At risk";
 		scoreRow.createSpan({ cls: "kh-health-pill", text: scoreLabel });
-		heroCopy.createEl("h2", { cls: "kh-health-title", text: "Strengthen the notes that matter" });
+		heroCopy.createEl("h2", { cls: "kh-health-title", text: "Maintenance overview" });
 		heroCopy.createEl("p", {
 			cls: "kh-health-description",
 			text: snapshot.summary.forgotten + orphanCount > 0
@@ -277,12 +299,7 @@ export class KnowledgeHeatmapModal extends Modal {
 			const fill = track.createSpan();
 			fill.style.width = `${value}%`;
 		}
-		scope.registerDomEvent(hero, "click", () => {
-			this.statusFilter = "all";
-			this.folderFilter = undefined;
-			this.visibleLimit = PAGE_SIZE;
-			this.renderSnapshot(snapshot);
-		});
+		scope.registerDomEvent(hero, "click", () => this.showNoteGroup(snapshot, "all"));
 
 		const summary = overview.createDiv({ cls: "kh-summary" });
 		this.createSummaryCard(scope, summary, "Healthy", snapshot.summary.healthy.toLocaleString(), "healthy", "check-circle-2", "Ready and maintained", snapshot);
@@ -303,12 +320,7 @@ export class KnowledgeHeatmapModal extends Modal {
 		card.createSpan({ cls: "kh-summary-value", text: value });
 		card.createSpan({ cls: "kh-summary-label", text: label });
 		card.createSpan({ cls: "kh-summary-hint", text: hint });
-		scope.registerDomEvent(card, "click", () => {
-			this.statusFilter = filter;
-			this.folderFilter = undefined;
-			this.visibleLimit = PAGE_SIZE;
-			this.renderSnapshot(snapshot);
-		});
+		scope.registerDomEvent(card, "click", () => this.showNoteGroup(snapshot, filter));
 	}
 
 	private renderHistory(snapshot: AnalysisSnapshot): void {
@@ -435,11 +447,42 @@ export class KnowledgeHeatmapModal extends Modal {
 		const queue = this.contentEl.createEl("section", { cls: "kh-priority-card" });
 		const heading = queue.createDiv({ cls: "kh-priority-heading" });
 		const headingCopy = heading.createDiv();
-		headingCopy.createEl("p", { cls: "kh-eyebrow", text: "Priority queue" });
 		headingCopy.createEl("h2", { text: "Best next actions" });
-		heading.createEl("p", {
-			text: "Start with the fixes that can improve the most notes.",
-		});
+		const { next, firstReturn } = reviewQueue(snapshot.notes, this.deferrals);
+		if (firstReturn !== undefined) {
+			// A dashboard left open overnight should surface a returning note automatically.
+			const timer = window.setTimeout(() => this.updateReviewQueue(), Math.min(2_147_483_647, Math.max(1, firstReturn - Date.now())));
+			scope.register(() => window.clearTimeout(timer));
+		}
+		if (next) {
+			const lead = queue.createDiv({ cls: "kh-review-lead" });
+			const copy = lead.createDiv({ cls: "kh-review-copy" });
+			copy.createEl("p", { cls: "kh-eyebrow", text: "Next note to review" });
+			copy.createEl("h3", { text: next.metrics.name });
+			copy.createSpan({ cls: "kh-review-location", text: `${next.metrics.folder} · ${statusLabel(next.result.status)} · ${next.result.score}/100` });
+			copy.createEl("p", { cls: "kh-review-action", text: next.result.suggestedAction });
+			const buttons = lead.createDiv({ cls: "kh-review-controls" });
+			const inspect = buttons.createEl("button", {
+				cls: "kh-review-button",
+				text: "Review note",
+				attr: { type: "button", "aria-label": `Review ${next.metrics.path}` },
+			});
+			appendIcon(inspect, "arrow-right", "kh-inline-icon");
+			scope.registerDomEvent(inspect, "click", () => this.showNoteDrawer(scope, next, inspect));
+			this.createReviewDateButton(scope, buttons, next, false);
+		} else {
+			queue.createEl("p", {
+				cls: "kh-review-empty",
+				text: firstReturn === undefined ? "No notes are waiting for review." : `No notes are due. Your next review returns on ${this.reviewDateLabel(firstReturn)}.`,
+			});
+		}
+		const last = this.lastDeferred;
+		const until = last && this.deferrals.get(last.metrics.path);
+		if (last && until && until > Date.now()) {
+			const feedback = queue.createDiv({ cls: "kh-review-feedback" });
+			feedback.createSpan({ text: `${last.metrics.name} returns on ${this.reviewDateLabel(until)}.`, attr: { role: "status" } });
+			this.createReviewDateButton(scope, feedback, last, true, "Undo");
+		}
 		const list = queue.createDiv({ cls: "kh-priority-list" });
 		const actions: Array<{
 			label: string;
@@ -454,11 +497,7 @@ export class KnowledgeHeatmapModal extends Modal {
 				detail: "Add useful relationships to improve connection health.",
 				icon: "unlink",
 				tone: "forgotten",
-				run: () => {
-					this.statusFilter = "orphan";
-					this.folderFilter = undefined;
-					this.renderSnapshot(snapshot);
-				},
+				run: () => this.showNoteGroup(snapshot, "orphan"),
 			});
 		}
 		if (weakestFolder) {
@@ -467,11 +506,7 @@ export class KnowledgeHeatmapModal extends Modal {
 				detail: `${formatCount(weakestFolder.noteCount, "note")} · ${weakestFolder.averageScore}% average health.`,
 				icon: "folder-search-2",
 				tone: "stale",
-				run: () => {
-					this.statusFilter = "all";
-					this.folderFilter = weakestFolder.path;
-					this.renderSnapshot(snapshot);
-				},
+				run: () => this.showNoteGroup(snapshot, "all", weakestFolder.path),
 			});
 		}
 		if (thinCount > 0) {
@@ -480,11 +515,7 @@ export class KnowledgeHeatmapModal extends Modal {
 				detail: "Add a concise summary, key points, or a clear next step.",
 				icon: "file-text",
 				tone: "accent",
-				run: () => {
-					this.statusFilter = "thin";
-					this.folderFilter = undefined;
-					this.renderSnapshot(snapshot);
-				},
+				run: () => this.showNoteGroup(snapshot, "thin"),
 			});
 		}
 		for (const action of actions.slice(0, 3)) {
@@ -494,10 +525,46 @@ export class KnowledgeHeatmapModal extends Modal {
 			const copy = button.createSpan({ cls: "kh-priority-copy" });
 			copy.createEl("strong", { text: action.label });
 			copy.createSpan({ text: action.detail });
-			const review = button.createSpan({ cls: "kh-priority-review", text: "Review" });
-			appendIcon(review, "arrow-right", "kh-inline-icon");
+			appendIcon(button, "chevron-right", "kh-priority-review");
 			scope.registerDomEvent(button, "click", action.run);
 		}
+	}
+
+	private reviewDateLabel(until: number): string {
+		return new Date(until).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+	}
+
+	private createReviewDateButton(scope: Component, parent: HTMLElement, note: NoteHealth, restore: boolean, label?: string): HTMLButtonElement {
+		const button = parent.createEl("button", {
+			cls: "kh-review-date",
+			text: label ?? (restore ? "Include in review now" : "Still current · revisit in 30 days"),
+			attr: { type: "button" },
+		});
+		scope.registerDomEvent(button, "click", () => {
+			button.disabled = true;
+			void this.saveReviewDate(note.metrics.path, restore ? undefined : reviewAfterThirtyDays()).then(() => {
+				if (this.closed) return;
+				this.lastDeferred = restore ? undefined : note;
+				this.updateReviewQueue();
+				const control = this.contentEl.querySelector<HTMLButtonElement>(restore ? ".kh-review-button" : ".kh-review-feedback button");
+				control?.focus();
+			}).catch(() => {
+				button.disabled = false;
+				new Notice("Could not update the review date. Refresh the dashboard and try again.");
+			});
+		});
+		return button;
+	}
+
+	private showNoteGroup(snapshot: AnalysisSnapshot, status: StatusFilter, folder?: string): void {
+		this.searchQuery = "";
+		this.statusFilter = status;
+		this.folderFilter = folder;
+		this.visibleLimit = PAGE_SIZE;
+		this.renderSnapshot(snapshot);
+		const heading = this.contentEl.querySelector<HTMLElement>(".kh-notes-heading h2");
+		heading?.focus({ preventScroll: true });
+		heading?.scrollIntoView({ block: "start" });
 	}
 
 	private renderLegend(): void {
@@ -520,7 +587,7 @@ export class KnowledgeHeatmapModal extends Modal {
 		const title = header.createDiv();
 		title.createEl("p", { cls: "kh-eyebrow", text: "Knowledge map" });
 		title.createEl("h2", { cls: "kh-section-title", text: "Where attention is needed" });
-		title.createSpan({ cls: "kh-muted", text: "Weakest folders appear first. Select a cell to open its note." });
+		title.createSpan({ cls: "kh-muted", text: "Weakest folders appear first. Select a cell to inspect its note." });
 		const modes = header.createDiv({ cls: "kh-segmented", attr: { role: "group", "aria-label": "Knowledge map view" } });
 		for (const [mode, label] of [["health", "Health"], ["freshness", "Freshness"], ["connections", "Connections"]] as const) {
 			const button = modes.createEl("button", { text: label, cls: this.mapMode === mode ? "is-active" : "" });
@@ -545,15 +612,20 @@ export class KnowledgeHeatmapModal extends Modal {
 				this.positionActiveMapTooltip();
 			});
 		}
-		this.contentEl.querySelector("[data-kh-notes]")?.remove();
-		const section = this.contentEl.createDiv();
+		const section = this.contentEl.querySelector<HTMLElement>("[data-kh-notes]") ?? this.contentEl.createDiv();
+		section.empty();
 		section.dataset["khNotes"] = "true";
 		const notes = this.filteredNotes(snapshot.notes);
 		const heading = section.createDiv({ cls: "kh-section-heading kh-notes-heading" });
 		const headingCopy = heading.createDiv();
 		headingCopy.createEl("p", { cls: "kh-eyebrow", text: this.folderFilter ? "Selected folder" : "Detailed review" });
 		const titleRow = headingCopy.createDiv({ cls: "kh-title-row" });
-		titleRow.createEl("h2", { cls: "kh-section-title", text: this.folderFilter ?? "Notes" });
+		const groupTitle = this.statusFilter === "all" ? "Notes" : `${statusLabel(this.statusFilter)} notes`;
+		titleRow.createEl("h2", {
+			cls: "kh-section-title",
+			text: this.folderFilter ?? groupTitle,
+			attr: { tabindex: "-1" },
+		});
 		titleRow.createSpan({ cls: "kh-count-badge", text: notes.length.toLocaleString() });
 		headingCopy.createEl("p", {
 			cls: "kh-muted",
@@ -682,7 +754,7 @@ export class KnowledgeHeatmapModal extends Modal {
 		}
 		tooltip.createEl("strong", { text: "Main issue" });
 		tooltip.createSpan({ text: note.result.reason });
-		tooltip.createSpan({ cls: "kh-tooltip-action", text: "Click to open" });
+		tooltip.createSpan({ cls: "kh-tooltip-action", text: "Inspect note" });
 		let hovered = false;
 		let focused = false;
 		const hideIfInactive = (): void => {
@@ -831,16 +903,17 @@ export class KnowledgeHeatmapModal extends Modal {
 	}
 
 	private showNoteDrawer(scope: Component, note: NoteHealth, returnFocus: HTMLElement): void {
-		this.modalEl.querySelector("[data-kh-drawer-shell]")?.remove();
+		this.closeDrawer?.();
+		const drawerEvents = scope.addChild(new Component());
 		const shell = this.modalEl.createDiv({ cls: "kh-drawer-shell" });
 		shell.dataset["khDrawerShell"] = "true";
 		const backdrop = shell.createEl("button", {
 			cls: "kh-drawer-backdrop",
-			attr: { type: "button", "aria-label": "Close note details" },
+			attr: { type: "button", tabindex: "-1", "aria-hidden": "true" },
 		});
 		const drawer = shell.createEl("aside", {
 			cls: `kh-note-drawer kh-note-drawer--${note.result.status}`,
-			attr: { role: "dialog", "aria-modal": "false" },
+			attr: { role: "dialog", "aria-modal": "true" },
 		});
 		const titleId = `kh-drawer-title-${this.tooltipSequence + 1}`;
 		drawer.setAttr("aria-labelledby", titleId);
@@ -891,14 +964,44 @@ export class KnowledgeHeatmapModal extends Modal {
 		const openButton = footer.createEl("button", { cls: "kh-drawer-open", text: "Open note" });
 		openButton.type = "button";
 		appendIcon(openButton, "arrow-up-right", "kh-inline-icon");
+		const until = this.deferrals.get(note.metrics.path);
+		const postponed = until !== undefined && until > Date.now();
+		if (postponed) {
+			action.createEl("p", { text: `Scheduled to return on ${this.reviewDateLabel(until)}.` });
+		}
+		if (postponed || (!note.readError && note.result.status !== "healthy")) {
+			this.createReviewDateButton(drawerEvents, footer, note, postponed);
+		}
 		const close = (): void => {
-			shell.remove();
-			returnFocus.focus();
+			scope.removeChild(drawerEvents);
+			returnFocus.focus({ preventScroll: true });
 		};
-		scope.registerDomEvent(backdrop, "click", close);
-		scope.registerDomEvent(closeButton, "click", close);
-		scope.registerDomEvent(openButton, "click", () => void this.openNote(note.metrics.path));
-		scope.register(() => shell.remove());
+		this.closeDrawer = close;
+		const keys = new Scope(this.scope);
+		keys.register([], "Escape", () => { close(); return false; });
+		this.app.keymap.pushScope(keys);
+		this.contentEl.inert = true;
+		drawerEvents.register(() => {
+			this.app.keymap.popScope(keys);
+			this.contentEl.inert = false;
+			this.closeDrawer = undefined;
+			shell.remove();
+		});
+		drawerEvents.registerDomEvent(drawer, "keydown", (event) => {
+			if (event.key !== "Tab") return;
+			const controls = Array.from(drawer.querySelectorAll<HTMLButtonElement>("button:not(:disabled)"));
+			const last = controls.at(-1);
+			if (event.shiftKey && drawer.ownerDocument.activeElement === closeButton) {
+				event.preventDefault();
+				last?.focus();
+			} else if (!event.shiftKey && drawer.ownerDocument.activeElement === last) {
+				event.preventDefault();
+				closeButton.focus();
+			}
+		});
+		drawerEvents.registerDomEvent(backdrop, "click", close);
+		drawerEvents.registerDomEvent(closeButton, "click", close);
+		drawerEvents.registerDomEvent(openButton, "click", () => void this.openNote(note.metrics.path));
 		closeButton.focus();
 	}
 
@@ -934,8 +1037,15 @@ export class KnowledgeHeatmapModal extends Modal {
 
 	private async openNote(path: string): Promise<void> {
 		const file = this.app.vault.getAbstractFileByPath(path);
-		if (file instanceof TFile) {
+		if (!(file instanceof TFile)) {
+			new Notice("This note has moved or was deleted. Refresh the dashboard to update the results.");
+			return;
+		}
+		try {
 			await this.app.workspace.getLeaf(false).openFile(file);
+			this.close();
+		} catch {
+			new Notice("Could not open the note. Try again from the dashboard.");
 		}
 	}
 

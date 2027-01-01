@@ -1,8 +1,12 @@
 # Knowledge Heatmap
 
-Knowledge Heatmap is a local-first Obsidian plugin that turns note-maintenance signals into an understandable dashboard. It highlights notes and folders that may need review without changing note content or deciding whether an idea is valuable.
+Find an old project note that needs attention, see why it surfaced, and open it to make one useful edit. Knowledge Heatmap uses edit dates, links, and word count. The dashboard runs locally in your vault.
 
-☕ **Enjoying Knowledge Heatmap? [Support its continued development on Ko-fi](https://ko-fi.com/alexandre42682).**
+[Install Knowledge Heatmap from the Obsidian directory](https://community.obsidian.md/plugins/knowledge-heatmap)
+
+<a href="https://ko-fi.com/alexandre42682"><img src="src/assets/support-coffee.svg" alt="" width="42" height="42" align="middle"> <strong>Buy me a coffee on Ko-fi</strong></a>
+
+![Knowledge Heatmap showing the next note to review and the Ko-fi link](docs/images/dashboard.png)
 
 The dashboard answers three practical questions:
 
@@ -14,15 +18,19 @@ The dashboard answers three practical questions:
 
 Every result includes the factor contributions, a plain-language explanation, and one suggested maintenance action.
 
+[What’s new in 1.1.0](docs/releases/1.1.0.md)
+
 ## Features
 
+- A named next note to review, with its folder, score and suggested action.
+- A 30-day review deferral for notes that are still accurate, with Undo and a scheduled return date.
 - Health overview with healthy, stale, and forgotten categories.
 - Clickable summary cards that immediately filter notes by health category.
 - Folder-grouped knowledge map with the weakest areas shown first.
 - Health, Freshness, and Connections visualization modes.
-- Numeric map cells with orphan and well-connected markers.
+- Color-coded map cells with orphan and well-connected markers.
 - Detailed cell hover cards with score, age, words, backlinks, outgoing links, and the primary maintenance issue.
-- Clickable folder filters and direct note opening from map cells.
+- Clickable folder filters and note details accessible from each map cell.
 - Search and category filters.
 - Per-note scoring breakdowns and suggested next steps.
 - Configurable recency, link, word-count, grace-period, exclusion, and refresh settings.
@@ -35,7 +43,7 @@ Every result includes the factor contributions, a plain-language explanation, an
 
 ### Community plugin directory
 
-After the plugin is accepted into the Obsidian community directory:
+In Obsidian 1.5.12 or later:
 
 1. Open **Settings → Community plugins**.
 2. Select **Browse** and search for **Knowledge Heatmap**.
@@ -60,7 +68,11 @@ gh attestation verify main.js --repo alex3l3t33/knowledge-heatmap
 
 Open the dashboard from the activity ribbon or run **Knowledge Heatmap: Open dashboard** from the command palette.
 
-Start with the summary cards or weakest folder groups. Select **Healthy**, **Stale**, or **Forgotten** to filter the dashboard immediately, or select a folder heading to focus on that knowledge area.
+The dashboard names the next note worth reviewing and gives a reason. Select **Review note** to see its score breakdown, then **Open note** to edit it. If the note is accurate as written, choose **Still current · revisit in 30 days**. **Undo** brings it straight back. You can also restore it from the note details. The note stays in the map and search results.
+
+For a first pass, choose **Orphan notes** under **Category**. Open a note you expect to use again and add a link to the project or idea it belongs with. After the link resolves, refresh the dashboard to see the change.
+
+To explore a larger vault, start with the summary cards or weakest folder groups. Select **Healthy**, **Stale**, or **Forgotten** to filter the dashboard immediately, or select a folder heading to focus on that knowledge area.
 
 Switch the knowledge map between:
 
@@ -68,7 +80,7 @@ Switch the knowledge map between:
 - **Freshness:** time since the last modification; and
 - **Connections:** combined incoming and outgoing links.
 
-Each map cell displays the metric for the selected mode. The `⚠` marker identifies an orphan note and `✓` identifies a well-connected note. Hover or focus a cell to inspect its details, then select it to open the note.
+The color of each map cell reflects the selected metric. The `⚠` marker identifies an orphan note and `✓` identifies a well-connected note. Hover or focus a cell for a quick summary. Select it to see the score breakdown and choose **Open note** to open the file.
 
 The detailed note list shows:
 
@@ -109,7 +121,7 @@ These labels describe maintenance signals, not importance, accuracy, or writing 
 
 ## Privacy and security
 
-Knowledge Heatmap reads Markdown files through Obsidian's Vault API and uses Obsidian's local metadata cache for links. Processing stays on the device.
+Knowledge Heatmap reads Markdown files through Obsidian's Vault API and uses Obsidian's local metadata cache for links. Processing stays on the device. When you postpone a review, the plugin saves the note’s vault-relative path and its return date in its local settings.
 
 The plugin does not:
 
@@ -129,7 +141,7 @@ See [SECURITY.md](SECURITY.md) for vulnerability reporting.
 - Desktop: supported
 - Mobile: supported (`isDesktopOnly: false`)
 
-The release was exercised on Obsidian 1.13.4 on macOS and with Obsidian's desktop mobile emulation. Physical iOS and Android testing remains advisable because device memory and WebView behavior vary.
+Release 1.1.0 was tested in Obsidian 1.16.2 on macOS, including an upgrade from 1.0.9 and light and dark layouts from 320 to 1,220 pixels wide. Mobile-width checks used a desktop window.
 
 ## Known limitations
 
@@ -140,6 +152,8 @@ The release was exercised on Obsidian 1.13.4 on macOS and with Obsidian's deskto
 - Suggested actions are recommendations only; the plugin never edits a note on the user's behalf.
 
 ## Support
+
+The steaming coffee cup on the dashboard opens Ko-fi in your browser.
 
 If Knowledge Heatmap has earned a place in your workflow, thank you — your appreciation means a lot and helps support its continued development. You can [support the project on Ko-fi](https://ko-fi.com/alexandre42682).
 

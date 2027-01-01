@@ -35,7 +35,7 @@
 .knowledge-heatmap-modal .modal-close-button { z-index: 5; top: 18px; right: 18px; width: 40px; height: 40px; border-radius: var(--kh-r-md); color: var(--kh-muted); }
 .knowledge-heatmap-modal .modal-close-button:hover { background: var(--kh-accent-soft); color: var(--kh-accent); }
 .knowledge-heatmap-modal .modal-content {
-	display: flex; max-height: 94dvh; flex-direction: column; gap: clamp(24px, 3vw, 36px);
+	container: kh-dashboard / inline-size; display: flex; max-height: 94dvh; flex-direction: column; gap: clamp(24px, 3vw, 36px);
 	margin: 0; padding: clamp(20px, 3.4vw, 42px); padding-bottom: clamp(36px, 5vw, 64px);
 	overflow-y: auto; scrollbar-gutter: stable;
 }
@@ -43,7 +43,7 @@
 .knowledge-heatmap-modal :where(button, input, select) { font: inherit; }
 .knowledge-heatmap-modal button { -webkit-tap-highlight-color: transparent; }
 .knowledge-heatmap-modal svg, .kh-tooltip svg { display: block; width: 1em; height: 1em; flex: 0 0 auto; stroke-width: 1.9; }
-.knowledge-heatmap-modal :where(button, input, select, summary):focus-visible { outline: 3px solid color-mix(in srgb, var(--kh-accent) 50%, transparent); outline-offset: 3px; }
+.knowledge-heatmap-modal :where(a, button, input, select, summary):focus-visible { outline: 3px solid color-mix(in srgb, var(--kh-accent) 50%, transparent); outline-offset: 3px; }
 .knowledge-heatmap-modal .kh-eyebrow { color: var(--kh-muted); font-size: .7rem; font-weight: 750; letter-spacing: .105em; line-height: 1.25; text-transform: uppercase; }
 .knowledge-heatmap-modal :where(.kh-muted, .kh-meta, .kh-note-path) { color: var(--kh-muted); }
 .knowledge-heatmap-modal .kh-inline-icon { display: inline-flex; align-items: center; justify-content: center; }
@@ -62,6 +62,19 @@
 .knowledge-heatmap-modal .kh-brand-copy p { margin-bottom: 2px; color: var(--kh-muted); font-size: .68rem; font-weight: 680; letter-spacing: .045em; text-transform: uppercase; }
 .knowledge-heatmap-modal .kh-brand-copy h1 { font-size: clamp(1.25rem, 2.2vw, 1.58rem); font-weight: 780; letter-spacing: -.04em; line-height: 1.1; }
 .knowledge-heatmap-modal .kh-header-actions { display: flex; align-items: center; gap: 12px; }
+.knowledge-heatmap-modal .kh-support-link {
+	display: inline-flex; min-height: 44px; max-width: 100%; align-items: center; gap: 8px;
+	padding: 6px 12px; border: 1px solid color-mix(in srgb, #cd803e 52%, var(--kh-border));
+	border-radius: var(--kh-r-md); background-color: color-mix(in srgb, #e69b4a 14%, var(--kh-raised));
+	color: var(--kh-text); font-size: var(--font-ui-small); font-weight: 650;
+	line-height: 1.3; text-decoration: none;
+}
+.knowledge-heatmap-modal .kh-support-link:hover {
+	border-color: #ba7837; background-color: color-mix(in srgb, #e69b4a 25%, var(--kh-raised));
+	color: var(--kh-text); text-decoration: underline;
+}
+.knowledge-heatmap-modal .kh-support-link img { display: block; width: 28px; height: 28px; flex: 0 0 28px; }
+.knowledge-heatmap-modal .kh-support-external { display: inline-flex; color: var(--kh-muted); font-size: 13px; }
 .knowledge-heatmap-modal :where(.kh-local-badge, .kh-count-badge, .kh-health-pill, .kh-note-status) { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: 999px; font-size: .7rem; font-weight: 750; line-height: 1; white-space: nowrap; }
 .knowledge-heatmap-modal .kh-local-badge { min-height: 29px; padding: 7px 11px; border: 1px solid var(--kh-accent-border); background: var(--kh-accent-soft); color: var(--kh-accent); }
 .knowledge-heatmap-modal .kh-icon-button { display: inline-flex; width: 40px; height: 40px; align-items: center; justify-content: center; margin: 0; padding: 0; border: 1px solid var(--kh-border); border-radius: var(--kh-r-md); background: var(--kh-raised); color: var(--kh-muted); box-shadow: var(--kh-shadow-s); cursor: pointer; transition: 160ms ease; }
@@ -70,10 +83,12 @@
 /* Overview */
 .knowledge-heatmap-modal .kh-overview-grid { display: grid; grid-template-columns: 1fr; gap: 12px; align-items: stretch; }
 .knowledge-heatmap-modal :where(.kh-health-card, .kh-summary-card) { position: relative; margin: 0; overflow: hidden; border: 1px solid var(--kh-border); background: var(--kh-raised); color: var(--kh-text); text-align: left; box-shadow: var(--kh-shadow-s); cursor: pointer; transition: transform 170ms ease, box-shadow 170ms ease, border-color 170ms ease; }
-.knowledge-heatmap-modal .kh-health-card { --kh-health: var(--kh-healthy); isolation: isolate; display: grid; min-height: 238px; grid-template-columns: minmax(0, 1.4fr) minmax(250px, .6fr); gap: 22px; padding: clamp(23px, 3vw, 32px); border-radius: var(--kh-r-xl); background: linear-gradient(135deg, color-mix(in srgb, var(--kh-health) 10%, var(--kh-raised)), var(--kh-raised) 58%, color-mix(in srgb, var(--kh-accent) 7%, var(--kh-raised))); white-space: normal; }
+.knowledge-heatmap-modal .kh-health-card { --kh-health: var(--kh-healthy); isolation: isolate; display: grid; height: auto; min-height: 238px; grid-template-areas: "body dimensions" "breakdown breakdown"; grid-template-columns: minmax(0, 1.4fr) minmax(250px, .6fr); gap: 22px; padding: clamp(23px, 3vw, 32px); border-radius: var(--kh-r-xl); background: linear-gradient(135deg, color-mix(in srgb, var(--kh-health) 10%, var(--kh-raised)), var(--kh-raised) 58%, color-mix(in srgb, var(--kh-accent) 7%, var(--kh-raised))); white-space: normal; }
+.knowledge-heatmap-modal .kh-health-card--stale { --kh-health: var(--kh-stale); }
+.knowledge-heatmap-modal .kh-health-card--forgotten { --kh-health: var(--kh-forgotten); }
 .knowledge-heatmap-modal .kh-health-card:hover, .knowledge-heatmap-modal .kh-health-card.is-active { border-color: color-mix(in srgb, var(--kh-health) 42%, var(--kh-border)); box-shadow: var(--kh-shadow-m); transform: translateY(-2px); }
 .knowledge-heatmap-modal .kh-health-card-glow { position: absolute; z-index: -1; top: -100px; right: -72px; width: 275px; height: 275px; border-radius: 50%; background: color-mix(in srgb, var(--kh-health) 17%, transparent); }
-.knowledge-heatmap-modal .kh-health-card-body { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 32px; align-items: center; }
+.knowledge-heatmap-modal .kh-health-card-body { grid-area: body; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 32px; align-items: center; }
 .knowledge-heatmap-modal .kh-health-score-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 8px; }
 .knowledge-heatmap-modal .kh-health-score-row > strong { font-size: clamp(3rem, 7vw, 4.55rem); font-variant-numeric: tabular-nums; font-weight: 760; letter-spacing: -.075em; line-height: .96; }
 .knowledge-heatmap-modal .kh-score-total { align-self: flex-end; margin: 0 2px 7px -7px; color: var(--kh-muted); font-size: .72rem; font-variant-numeric: tabular-nums; }
@@ -85,12 +100,12 @@
 .knowledge-heatmap-modal .kh-health-ring-inner { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; color: var(--kh-health); }
 .knowledge-heatmap-modal .kh-health-ring-icon svg { width: 27px; height: 27px; }
 .knowledge-heatmap-modal .kh-health-ring-inner span:last-child { font-size: .59rem; font-weight: 760; letter-spacing: .09em; text-transform: uppercase; }
-.knowledge-heatmap-modal .kh-health-breakdown { display: flex; height: 8px; gap: 3px; margin-top: 24px; overflow: hidden; border-radius: 999px; background: var(--kh-border); }
+.knowledge-heatmap-modal .kh-health-breakdown { grid-area: breakdown; display: flex; height: 8px; gap: 3px; overflow: hidden; border-radius: 999px; background: var(--kh-border); }
 .knowledge-heatmap-modal .kh-health-breakdown span { min-width: 4px; border-radius: 999px; }
 .knowledge-heatmap-modal .kh-breakdown-healthy { background: var(--kh-healthy); }
 .knowledge-heatmap-modal .kh-breakdown-stale { background: var(--kh-stale); }
 .knowledge-heatmap-modal .kh-breakdown-forgotten { background: var(--kh-forgotten); }
-.knowledge-heatmap-modal .kh-health-dimensions { display: grid; align-content: center; gap: 15px; padding-left: 22px; border-left: 1px solid var(--kh-border); }
+.knowledge-heatmap-modal .kh-health-dimensions { grid-area: dimensions; display: grid; align-content: center; gap: 15px; padding-left: 22px; border-left: 1px solid var(--kh-border); }
 .knowledge-heatmap-modal .kh-health-dimension { display: grid; gap: 6px; }
 .knowledge-heatmap-modal .kh-health-dimension > div:first-child { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--kh-muted); font-size: .7rem; }
 .knowledge-heatmap-modal .kh-health-dimension strong { color: var(--kh-text); font-variant-numeric: tabular-nums; font-weight: 720; }
@@ -139,20 +154,46 @@
 .knowledge-heatmap-modal .kh-input-shell :where(input, select):focus { border-color: var(--kh-accent-border); background: var(--kh-bg); }
 
 /* Priority queue */
+.knowledge-heatmap-modal .kh-review-controls { display: flex; max-width: 100%; flex: 0 1 auto; align-items: flex-start; flex-direction: column; gap: 6px; }
+.knowledge-heatmap-modal .kh-review-date {
+	height: auto; min-height: 36px; padding: 6px 8px; border: 0; border-radius: var(--kh-r-sm);
+	background: transparent; color: var(--kh-text); box-shadow: none; font-size: var(--font-ui-small);
+	text-align: start; white-space: normal; cursor: pointer;
+}
+.knowledge-heatmap-modal .kh-review-date:hover { background: var(--kh-accent-soft); }
+.knowledge-heatmap-modal .kh-review-feedback, .knowledge-heatmap-modal .kh-review-empty { margin-top: 10px; color: var(--kh-muted); font-size: var(--font-ui-small); }
+.knowledge-heatmap-modal .kh-review-feedback { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; overflow-wrap: anywhere; }
+.knowledge-heatmap-modal .kh-review-feedback button { text-decoration: underline; }
+.knowledge-heatmap-modal .kh-drawer-footer { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .knowledge-heatmap-modal .kh-priority-card { padding: clamp(18px, 2.6vw, 26px); border: 1px solid var(--kh-border); border-radius: var(--kh-r-xl); background: var(--kh-raised); box-shadow: var(--kh-shadow-s); }
-.knowledge-heatmap-modal .kh-priority-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; }
+.knowledge-heatmap-modal .kh-priority-heading { text-align: start; }
 .knowledge-heatmap-modal .kh-priority-heading h2 { margin-top: 3px; font-size: clamp(1.15rem, 2vw, 1.42rem); font-weight: 740; letter-spacing: -.04em; line-height: 1.2; }
-.knowledge-heatmap-modal .kh-priority-heading > p { max-width: 42ch; color: var(--kh-muted); font-size: .72rem; text-align: right; }
-.knowledge-heatmap-modal .kh-priority-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-items: stretch; margin-top: 18px; }
+.knowledge-heatmap-modal .kh-review-lead {
+	display: flex; align-items: center; justify-content: space-between; gap: 20px;
+	margin-top: 15px; padding: 18px 20px; border-inline-start: 3px solid var(--kh-accent);
+	border-radius: var(--kh-r-md); background: var(--kh-accent-soft);
+}
+.knowledge-heatmap-modal .kh-review-copy { min-width: 0; overflow-wrap: anywhere; }
+.knowledge-heatmap-modal .kh-review-copy h3 { margin: 5px 0 2px; color: var(--kh-text); font-size: 1.18rem; line-height: 1.3; }
+.knowledge-heatmap-modal .kh-review-location { color: var(--kh-muted); font-size: var(--font-ui-small); }
+.knowledge-heatmap-modal .kh-review-action { margin-top: 8px; color: var(--kh-text); font-size: var(--font-ui-small); }
+.knowledge-heatmap-modal .kh-review-button {
+	display: inline-flex; height: auto; min-height: 44px; flex: 0 0 auto; align-items: center;
+	gap: 8px; padding: 8px 14px; border-radius: var(--kh-r-md);
+	background: var(--kh-accent); color: var(--text-on-accent); font-weight: 650; cursor: pointer;
+}
+.knowledge-heatmap-modal .kh-review-button:hover { background: var(--kh-accent-hover); }
+.knowledge-heatmap-modal .kh-notes-heading h2 { scroll-margin-block-start: 16px; overflow-wrap: anywhere; }
+.knowledge-heatmap-modal .kh-priority-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 10px; align-items: stretch; margin-top: 12px; }
 .knowledge-heatmap-modal .kh-priority-action { --kh-priority-tone: var(--kh-accent); display: grid; box-sizing: border-box; width: 100%; min-width: 0; min-height: 94px; height: auto; grid-template-columns: auto minmax(0, 1fr) auto; gap: 11px; align-items: center; margin: 0; padding: 14px; overflow: hidden; border: 1px solid var(--kh-border); border-radius: var(--kh-r-lg); background: var(--kh-bg-2); color: var(--kh-text); box-shadow: none; text-align: left; white-space: normal; cursor: pointer; transition: 160ms ease; }
 .knowledge-heatmap-modal .kh-priority-action--forgotten { --kh-priority-tone: var(--kh-forgotten); }
 .knowledge-heatmap-modal .kh-priority-action--stale { --kh-priority-tone: var(--kh-stale); }
 .knowledge-heatmap-modal .kh-priority-action:hover { border-color: color-mix(in srgb, var(--kh-priority-tone) 42%, var(--kh-border)); background: color-mix(in srgb, var(--kh-priority-tone) 7%, var(--kh-raised)); transform: translateY(-1px); }
 .knowledge-heatmap-modal .kh-priority-icon { display: inline-flex; width: 34px; height: 34px; align-items: center; justify-content: center; border-radius: 11px; background: color-mix(in srgb, var(--kh-priority-tone) 13%, var(--kh-raised)); color: var(--kh-priority-tone); }
 .knowledge-heatmap-modal .kh-priority-copy { display: flex; min-width: 0; flex-direction: column; gap: 3px; }
-.knowledge-heatmap-modal .kh-priority-copy strong { overflow: hidden; font-size: .76rem; font-weight: 720; text-overflow: ellipsis; white-space: nowrap; }
-.knowledge-heatmap-modal .kh-priority-copy > span { display: -webkit-box; overflow: hidden; color: var(--kh-muted); font-size: .64rem; line-height: 1.4; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.knowledge-heatmap-modal .kh-priority-review { display: inline-flex; align-items: center; gap: 4px; color: var(--kh-priority-tone); font-size: .65rem; font-weight: 720; white-space: nowrap; }
+.knowledge-heatmap-modal .kh-priority-copy strong { overflow-wrap: anywhere; font-size: var(--font-ui-small); font-weight: 700; line-height: 1.35; }
+.knowledge-heatmap-modal .kh-priority-copy > span { color: var(--kh-muted); font-size: var(--font-ui-smaller); line-height: 1.45; }
+.knowledge-heatmap-modal .kh-priority-review { display: inline-flex; align-items: center; color: var(--kh-muted); font-size: 15px; }
 
 /* Map */
 .knowledge-heatmap-modal .kh-map-header .kh-muted, .knowledge-heatmap-modal .kh-notes-heading .kh-muted { display: block; max-width: 68ch; margin-top: 5px; font-size: .74rem; }
@@ -263,15 +304,17 @@
 
 @media (max-width: 980px) {
 	.knowledge-heatmap-modal .kh-summary { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-	.knowledge-heatmap-modal .kh-priority-list { grid-template-columns: 1fr; }
 }
 @media (max-width: 700px) {
+	.knowledge-heatmap-modal .kh-review-date { min-height: 44px; }
+	.knowledge-heatmap-modal .kh-review-lead { align-items: flex-start; flex-direction: column; gap: 12px; padding: 16px; }
+	.knowledge-heatmap-modal .kh-priority-action { min-height: 66px; padding: 10px 12px; }
 	.knowledge-heatmap-modal { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; border-radius: 0; }
 	.knowledge-heatmap-modal .modal-content { max-height: 100dvh; gap: 22px; padding: 18px 16px 38px; }
 	.knowledge-heatmap-modal .modal-close-button { top: 12px; right: 10px; }
 	.knowledge-heatmap-modal .kh-app-header { align-items: flex-start; padding-right: 40px; } .knowledge-heatmap-modal .kh-local-badge { display: none; }
 	.knowledge-heatmap-modal .kh-brand-mark { width: 43px; height: 43px; border-radius: 13px; } .knowledge-heatmap-modal .kh-brand-copy h1 { font-size: 1.18rem; } .knowledge-heatmap-modal .kh-brand-copy p { font-size: .61rem; }
-	.knowledge-heatmap-modal .kh-health-card { min-height: auto; grid-template-columns: 1fr; padding: 20px; } .knowledge-heatmap-modal .kh-health-card-body { gap: 16px; } .knowledge-heatmap-modal .kh-health-score-row > strong { font-size: clamp(2.7rem, 16vw, 3.7rem); } .knowledge-heatmap-modal .kh-health-description { font-size: .78rem; } .knowledge-heatmap-modal .kh-health-ring { width: 96px; } .knowledge-heatmap-modal .kh-health-dimensions { grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 16px 0 0; border-top: 1px solid var(--kh-border); border-left: 0; }
+	.knowledge-heatmap-modal .kh-health-card { min-height: auto; grid-template-areas: "body" "breakdown" "dimensions"; grid-template-columns: 1fr; padding: 20px; } .knowledge-heatmap-modal .kh-health-card-body { gap: 16px; } .knowledge-heatmap-modal .kh-health-score-row > strong { font-size: clamp(2.7rem, 16vw, 3.7rem); } .knowledge-heatmap-modal .kh-health-description { font-size: .78rem; } .knowledge-heatmap-modal .kh-health-ring { width: 96px; } .knowledge-heatmap-modal .kh-health-dimensions { grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 16px 0 0; border-top: 1px solid var(--kh-border); border-left: 0; }
 	.knowledge-heatmap-modal .kh-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 	.knowledge-heatmap-modal :where(.kh-controls-heading, .kh-section-heading, .kh-priority-heading, .kh-history-heading) { align-items: flex-start; flex-direction: column; gap: 8px; } .knowledge-heatmap-modal :where(.kh-controls-heading, .kh-priority-heading) > p { text-align: left; }
 	.knowledge-heatmap-modal .kh-toolbar { grid-template-columns: 1fr; } .knowledge-heatmap-modal .kh-input-shell :where(input, select) { min-height: 44px; }
@@ -289,6 +332,17 @@
 	.knowledge-heatmap-modal .kh-health-dimensions { grid-template-columns: 1fr; }
 	.knowledge-heatmap-modal .kh-summary-card { min-height: 112px; padding: 13px; } .knowledge-heatmap-modal .kh-summary-hint { white-space: normal; }
 	.knowledge-heatmap-modal .kh-note-main { grid-template-columns: 1fr; } .knowledge-heatmap-modal .kh-note-card details { margin-left: 0; }
+}
+@container kh-dashboard (max-width: 740px) {
+	.knowledge-heatmap-modal .kh-app-header {
+		flex-direction: column; align-items: stretch; gap: 12px;
+	}
+	.knowledge-heatmap-modal .kh-header-actions { flex-wrap: wrap; }
+	.knowledge-heatmap-modal .kh-support-link { order: -1; }
+	.knowledge-heatmap-modal .kh-icon-button { margin-left: auto; }
+}
+@container kh-dashboard (max-width: 500px) {
+	.knowledge-heatmap-modal .kh-local-badge { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
 	.knowledge-heatmap-modal :where(.kh-health-card, .kh-summary-card, .kh-icon-button, .kh-note-card, button.kh-cell, .kh-summary-card::after, .kh-open-note-icon) { transition: none; }

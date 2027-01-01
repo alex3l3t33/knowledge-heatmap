@@ -2,6 +2,14 @@
 
 All notable changes to Knowledge Heatmap are documented here.
 
+## 1.1.0 - 2027-01-01
+
+- Added a named next note to the top of the dashboard, with its score, suggested action and a shortcut to its details.
+- Added a local 30-day review deferral for accurate notes, an immediate Undo and a way to restore the note later from its details. The queue shows the earliest return date when all eligible notes are postponed.
+- Added a Ko-fi link with a bundled steaming coffee illustration to the dashboard header and README.
+
+[Read the 1.1.0 release notes](docs/releases/1.1.0.md)
+
 ## 1.0.9 - 2026-11-19
 
 - Fixed the “Best next actions” cards so their content remains fully contained when Obsidian themes apply compact button sizing.

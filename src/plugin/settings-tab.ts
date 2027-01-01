@@ -10,7 +10,7 @@ import { DEFAULT_SETTINGS } from "../core/settings";
 import { normalizePathInput } from "../core/paths";
 import type { KnowledgeHeatmapSettings } from "../core/types";
 
-const KO_FI_URL = "https://ko-fi.com/alexandre42682";
+export const KO_FI_URL = "https://ko-fi.com/alexandre42682";
 const SUPPORT_SETTING_NAME = "Support Knowledge Heatmap";
 const SUPPORT_BUTTON_TEXT = "Support on Ko-fi";
 const SUPPORT_MESSAGE =

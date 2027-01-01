@@ -1,4 +1,5 @@
-import { Plugin, TAbstractFile, TFile } from "obsidian";
+import { Notice, Plugin, TAbstractFile, TFile } from "obsidian";
+import { readDeferrals, relocateDeferrals } from "./core/review";
 import { sanitizeSettings } from "./core/settings";
 import { createHistoryPoint, sanitizeHistory, updateHistory } from "./core/history";
 import type { AnalysisSnapshot, HealthHistoryPoint, KnowledgeHeatmapSettings } from "./core/types";
@@ -21,6 +22,8 @@ export default class KnowledgeHeatmapPlugin
 
 	private dataService: KnowledgeDataService | undefined;
 	private healthHistory: HealthHistoryPoint[] = [];
+	private deferrals = new Map<string, number>();
+	private pendingSave = Promise.resolve();
 	private readonly dashboards = new Set<KnowledgeHeatmapModal>();
 	private refreshTimer: number | undefined;
 	private unloading = false;
@@ -28,11 +31,9 @@ export default class KnowledgeHeatmapPlugin
 	override async onload(): Promise<void> {
 		const storedData: unknown = await this.loadData();
 		this.pluginSettings = sanitizeSettings(storedData);
-		this.healthHistory = sanitizeHistory(
-			typeof storedData === "object" && storedData !== null
-				? (storedData as Record<string, unknown>)["healthHistory"]
-				: undefined,
-		);
+		const data = typeof storedData === "object" && storedData !== null ? storedData as Record<string, unknown> : {};
+		this.healthHistory = sanitizeHistory(data["healthHistory"]);
+		this.deferrals = readDeferrals(data["reviewDeferrals"]);
 		this.dataService = new KnowledgeDataService(this.app);
 
 		this.addRibbonIcon("activity", "Open knowledge health dashboard", () => {
@@ -92,6 +93,7 @@ export default class KnowledgeHeatmapPlugin
 		);
 		this.registerEvent(
 			this.app.vault.on("delete", (file) => {
+				this.updateReviewPaths(file.path);
 				if (isMarkdownFile(file)) {
 					this.dataService?.deleteFile(file.path);
 					this.scheduleDashboardRefresh(this.pluginSettings.autoRefresh);
@@ -100,6 +102,7 @@ export default class KnowledgeHeatmapPlugin
 		);
 		this.registerEvent(
 			this.app.vault.on("rename", (file, oldPath) => {
+				this.updateReviewPaths(oldPath, file.path);
 				if (isMarkdownFile(file) || oldPath.toLocaleLowerCase().endsWith(".md")) {
 					this.dataService?.renameFile(oldPath, file.path);
 					this.scheduleDashboardRefresh(this.pluginSettings.autoRefresh);
@@ -125,6 +128,8 @@ export default class KnowledgeHeatmapPlugin
 			this.dataService,
 			() => this.pluginSettings,
 			() => this.healthHistory,
+			this.deferrals,
+			(path, until) => this.changeReviewDate(dashboard, path, until),
 			(snapshot) => void this.recordHealthHistory(snapshot).catch(() => undefined),
 			() => this.dashboards.delete(dashboard),
 		);
@@ -139,11 +144,44 @@ export default class KnowledgeHeatmapPlugin
 		await this.persistData();
 	}
 
-	private async persistData(): Promise<void> {
-		await this.saveData({
-			...this.pluginSettings,
-			healthHistory: this.healthHistory,
+	private async changeReviewDate(source: KnowledgeHeatmapModal, path: string, until: number | undefined): Promise<void> {
+		if (until !== undefined && !(this.app.vault.getAbstractFileByPath(path) instanceof TFile)) {
+			throw new Error("Missing note");
+		}
+		const previous = this.deferrals.get(path);
+		if (until === undefined) this.deferrals.delete(path);
+		else this.deferrals.set(path, until);
+		try {
+			await this.persistData();
+		} catch (error) {
+			if (this.deferrals.get(path) === until) {
+				if (previous === undefined) this.deferrals.delete(path);
+				else this.deferrals.set(path, previous);
+			}
+			throw error;
+		}
+		for (const dashboard of this.dashboards) {
+			if (dashboard !== source) dashboard.updateReviewQueue();
+		}
+	}
+
+	private updateReviewPaths(oldPath: string, newPath?: string): void {
+		if (relocateDeferrals(this.deferrals, oldPath, newPath)) {
+			void this.persistData().catch(() => new Notice("Could not save the updated Knowledge Heatmap review dates."));
+		}
+	}
+
+	private persistData(): Promise<void> {
+		const save = this.pendingSave.then(() => {
+			const now = Date.now();
+			return this.saveData({
+				...this.pluginSettings,
+				healthHistory: this.healthHistory,
+				reviewDeferrals: Object.fromEntries([...this.deferrals].filter(([, until]) => until > now)),
+			});
 		});
+		this.pendingSave = save.catch(() => undefined);
+		return save;
 	}
 
 	private scheduleDashboardRefresh(enabled: boolean): void {
