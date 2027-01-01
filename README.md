@@ -18,7 +18,7 @@ The dashboard answers three practical questions:
 
 Every result includes the factor contributions, a plain-language explanation, and one suggested maintenance action.
 
-[What’s new in 1.1.0](docs/releases/1.1.0.md)
+The dashboard shows the first 20 note cards immediately. Use **Show more** to add the next 20, or search for any note in the full results. [See the 1.1.1 speed improvements and timings](docs/releases/1.1.1.md).
 
 ## Features
 

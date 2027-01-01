@@ -16,7 +16,7 @@ import { classifyScore } from "../core/scoring";
 import { reviewAfterThirtyDays, reviewQueue } from "../core/review";
 import { calculateTooltipPosition } from "./tooltip-position";
 
-const PAGE_SIZE = 100;
+const PAGE_SIZE = 20;
 const MAX_MAP_CELLS = 500;
 const MAX_MAP_CELLS_PER_FOLDER = 16;
 const MAX_FOLDER_ROWS = 20;
@@ -260,6 +260,7 @@ export class KnowledgeHeatmapModal extends Modal {
 			cls: `kh-health-card kh-health-card--${classifyScore(snapshot.summary.averageScore)}${this.statusFilter === "all" ? " is-active" : ""}`,
 			attr: { type: "button", "aria-label": "Show all included notes" },
 		});
+		hero.dataset["khGroup"] = "all";
 		hero.style.setProperty("--kh-score-progress", `${snapshot.summary.averageScore * 3.6}deg`);
 		const heroGlow = hero.createDiv({ cls: "kh-health-card-glow" });
 		heroGlow.setAttr("aria-hidden", "true");
@@ -313,6 +314,7 @@ export class KnowledgeHeatmapModal extends Modal {
 			cls: `kh-summary-card kh-summary-card--${filter}${this.statusFilter === filter ? " is-active" : ""}`,
 		});
 		card.type = "button";
+		card.dataset["khGroup"] = filter;
 		card.setAttr("aria-label", `Show ${label.toLocaleLowerCase()} notes`);
 		const top = card.createDiv({ cls: "kh-summary-card-top" });
 		appendIcon(top, icon, "kh-summary-icon");
@@ -434,6 +436,7 @@ export class KnowledgeHeatmapModal extends Modal {
 		});
 		scope.registerDomEvent(statusSelect, "change", () => {
 			this.statusFilter = statusSelect.value as StatusFilter;
+			this.updateSummarySelection();
 			this.folderFilter = undefined;
 			this.visibleLimit = PAGE_SIZE;
 			this.renderNotes(snapshot);
@@ -561,10 +564,21 @@ export class KnowledgeHeatmapModal extends Modal {
 		this.statusFilter = status;
 		this.folderFilter = folder;
 		this.visibleLimit = PAGE_SIZE;
-		this.renderSnapshot(snapshot);
+		const search = this.contentEl.querySelector<HTMLInputElement>(".kh-toolbar input");
+		const category = this.contentEl.querySelector<HTMLSelectElement>(".kh-toolbar select");
+		if (search) search.value = "";
+		if (category) category.value = status;
+		this.updateSummarySelection();
+		this.renderNotes(snapshot);
 		const heading = this.contentEl.querySelector<HTMLElement>(".kh-notes-heading h2");
 		heading?.focus({ preventScroll: true });
 		heading?.scrollIntoView({ block: "start" });
+	}
+
+	private updateSummarySelection(): void {
+		this.contentEl.querySelectorAll<HTMLButtonElement>("[data-kh-group]").forEach((button) => {
+			button.classList.toggle("is-active", button.dataset["khGroup"] === this.statusFilter);
+		});
 	}
 
 	private renderLegend(): void {
@@ -654,8 +668,16 @@ export class KnowledgeHeatmapModal extends Modal {
 			});
 			loadMore.type = "button";
 			scope.registerDomEvent(loadMore, "click", () => {
-				this.visibleLimit += PAGE_SIZE;
-				this.renderNotes(snapshot);
+				const start = this.visibleLimit;
+				this.visibleLimit = Math.min(start + PAGE_SIZE, notes.length);
+				const restoreFocus = loadMore.ownerDocument.activeElement === loadMore;
+				for (const note of notes.slice(start, this.visibleLimit)) {
+					this.renderNote(scope, list, note);
+				}
+				if (restoreFocus) list.children[start]?.querySelector<HTMLButtonElement>(".kh-open-note")?.focus();
+				const remaining = notes.length - this.visibleLimit;
+				if (remaining > 0) loadMore.setText(`Show ${Math.min(PAGE_SIZE, remaining)} more`);
+				else loadMore.remove();
 			});
 		}
 	}
@@ -691,7 +713,7 @@ export class KnowledgeHeatmapModal extends Modal {
 				this.visibleLimit = PAGE_SIZE;
 				this.renderNotes(snapshot);
 			});
-			const cells = group.createDiv({ cls: "kh-map-cells", attr: { role: "list" } });
+			const cells = group.createDiv({ cls: "kh-map-cells", attr: { role: "group", "aria-label": `Notes in ${folder.path}` } });
 			const folderNotes = groups.get(folder.path) ?? [];
 			for (const note of folderNotes.slice(0, MAX_MAP_CELLS_PER_FOLDER)) this.renderMapCell(scope, cells, note);
 			const hiddenCount = Math.max(0, folder.noteCount - Math.min(folder.noteCount, MAX_MAP_CELLS_PER_FOLDER));
@@ -722,7 +744,6 @@ export class KnowledgeHeatmapModal extends Modal {
 		const intensity = value >= 70 ? 3 : value >= 40 ? 2 : 1;
 		const cell = parent.createEl("button", { cls: `kh-cell kh-level-${level} kh-intensity-${intensity}` });
 		cell.type = "button";
-		cell.setAttr("role", "listitem");
 		this.tooltipSequence += 1;
 		const tooltipId = `kh-tooltip-${this.tooltipSequence}`;
 		const labelId = `kh-cell-label-${this.tooltipSequence}`;
@@ -732,13 +753,42 @@ export class KnowledgeHeatmapModal extends Modal {
 		});
 		accessibleLabel.id = labelId;
 		cell.setAttr("aria-labelledby", labelId);
-		cell.setAttr("aria-describedby", tooltipId);
 		if (orphan) {
 			cell.createSpan({ cls: "kh-cell-state", text: "⚠" }).setAttr("aria-hidden", "true");
 		} else if (connected) {
 			cell.createSpan({ cls: "kh-cell-state", text: "✓" }).setAttr("aria-hidden", "true");
 		}
-		const tooltip = cell.ownerDocument.body.createDiv({ cls: "kh-tooltip" });
+		let hovered = false;
+		let focused = false;
+		const hideIfInactive = (): void => {
+			if (!hovered && !focused) this.hideMapTooltip(cell);
+		};
+		scope.registerDomEvent(cell, "mouseenter", () => {
+			hovered = true;
+			this.showMapTooltip(cell, note, tooltipId);
+		});
+		scope.registerDomEvent(cell, "mouseleave", () => {
+			hovered = false;
+			hideIfInactive();
+		});
+		scope.registerDomEvent(cell, "focus", () => {
+			focused = true;
+			this.showMapTooltip(cell, note, tooltipId);
+		});
+		scope.registerDomEvent(cell, "blur", () => {
+			focused = false;
+			hideIfInactive();
+		});
+		scope.registerDomEvent(cell, "click", () => {
+			this.hideMapTooltip(cell);
+			this.showNoteDrawer(scope, note, cell);
+		});
+	}
+
+	private showMapTooltip(anchor: HTMLButtonElement, note: NoteHealth, tooltipId: string): void {
+		if (this.activeMapTooltip?.anchor === anchor) return;
+		this.hideMapTooltip();
+		const tooltip = anchor.ownerDocument.body.createDiv({ cls: "kh-tooltip" });
 		tooltip.id = tooltipId;
 		tooltip.setAttr("role", "tooltip");
 		const tooltipHeader = tooltip.createDiv({ cls: "kh-tooltip-header" });
@@ -755,41 +805,7 @@ export class KnowledgeHeatmapModal extends Modal {
 		tooltip.createEl("strong", { text: "Main issue" });
 		tooltip.createSpan({ text: note.result.reason });
 		tooltip.createSpan({ cls: "kh-tooltip-action", text: "Inspect note" });
-		let hovered = false;
-		let focused = false;
-		const hideIfInactive = (): void => {
-			if (!hovered && !focused) this.hideMapTooltip(tooltip);
-		};
-		scope.registerDomEvent(cell, "mouseenter", () => {
-			hovered = true;
-			this.showMapTooltip(cell, tooltip);
-		});
-		scope.registerDomEvent(cell, "mouseleave", () => {
-			hovered = false;
-			hideIfInactive();
-		});
-		scope.registerDomEvent(cell, "focus", () => {
-			focused = true;
-			this.showMapTooltip(cell, tooltip);
-		});
-		scope.registerDomEvent(cell, "blur", () => {
-			focused = false;
-			hideIfInactive();
-		});
-		scope.registerDomEvent(cell, "click", () => {
-			this.hideMapTooltip(tooltip);
-			this.showNoteDrawer(scope, note, cell);
-		});
-		scope.register(() => {
-			this.hideMapTooltip(tooltip);
-			tooltip.remove();
-		});
-	}
-
-	private showMapTooltip(anchor: HTMLButtonElement, tooltip: HTMLDivElement): void {
-		if (this.activeMapTooltip?.tooltip !== tooltip) {
-			this.activeMapTooltip?.tooltip.removeClass("is-visible");
-		}
+		anchor.setAttr("aria-describedby", tooltipId);
 		this.activeMapTooltip = { anchor, tooltip };
 		tooltip.addClass("is-measuring");
 		tooltip.addClass("is-visible");
@@ -799,12 +815,12 @@ export class KnowledgeHeatmapModal extends Modal {
 		}
 	}
 
-	private hideMapTooltip(tooltip: HTMLDivElement): void {
-		tooltip.removeClass("is-visible");
-		tooltip.removeClass("is-measuring");
-		if (this.activeMapTooltip?.tooltip === tooltip) {
-			this.activeMapTooltip = undefined;
-		}
+	private hideMapTooltip(anchor?: HTMLButtonElement): void {
+		const active = this.activeMapTooltip;
+		if (!active || (anchor && active.anchor !== anchor)) return;
+		active.anchor.removeAttribute("aria-describedby");
+		active.tooltip.remove();
+		this.activeMapTooltip = undefined;
 	}
 
 	private positionActiveMapTooltip(): void {
@@ -820,7 +836,7 @@ export class KnowledgeHeatmapModal extends Modal {
 			left: Math.max(TOOLTIP_MARGIN, contentRect.left + TOOLTIP_MARGIN),
 		};
 		if (bounds.right <= bounds.left || bounds.bottom <= bounds.top) {
-			this.hideMapTooltip(active.tooltip);
+			this.hideMapTooltip();
 			return;
 		}
 
@@ -831,7 +847,7 @@ export class KnowledgeHeatmapModal extends Modal {
 			anchorRect.bottom < bounds.top ||
 			anchorRect.top > bounds.bottom
 		) {
-			this.hideMapTooltip(active.tooltip);
+			this.hideMapTooltip();
 			return;
 		}
 
@@ -1077,9 +1093,7 @@ export class KnowledgeHeatmapModal extends Modal {
 	}
 
 	private disposeNotesScope(): void {
-		if (this.activeMapTooltip) {
-			this.hideMapTooltip(this.activeMapTooltip.tooltip);
-		}
+		this.hideMapTooltip();
 		this.notesScope?.unload();
 		this.notesScope = undefined;
 	}

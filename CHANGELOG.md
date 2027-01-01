@@ -2,6 +2,12 @@
 
 All notable changes to Knowledge Heatmap are documented here.
 
+## 1.1.1 - 2027-01-01
+
+- Shortened dashboard opening in large vaults by yielding according to elapsed time during analysis.
+- Made note selection and filtering faster by displaying 20 note cards initially and creating map tooltips when a cell receives keyboard focus or hover. **Show more** appends the next 20 cards.
+- [See the 5,000-note benchmark and release notes](docs/releases/1.1.1.md).
+
 ## 1.1.0 - 2027-01-01
 
 - Added a named next note to the top of the dashboard, with its score, suggested action and a shortcut to its details.

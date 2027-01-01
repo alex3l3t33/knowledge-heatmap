@@ -18,6 +18,7 @@ import type {
 } from "../core/types";
 
 const FILE_BATCH_SIZE = 40;
+const ANALYSIS_SLICE_MS = 10;
 
 export class AnalysisCancelledError extends Error {
 	constructor() {
@@ -120,6 +121,7 @@ export class KnowledgeDataService {
 		const notes: NoteHealth[] = [];
 		let contentReads = 0;
 		let readErrorCount = 0;
+		let lastYield = startedAt;
 
 		options.onProgress?.({ processed: 0, total: includedFiles.length });
 		for (let offset = 0; offset < includedFiles.length; offset += FILE_BATCH_SIZE) {
@@ -144,11 +146,15 @@ export class KnowledgeDataService {
 				});
 			}
 
-			options.onProgress?.({
-				processed: Math.min(offset + batch.length, includedFiles.length),
-				total: includedFiles.length,
-			});
-			await yieldToInterface(options.signal);
+			const processed = offset + batch.length;
+			const finished = processed === includedFiles.length;
+			if (finished || performance.now() - lastYield >= ANALYSIS_SLICE_MS) {
+				options.onProgress?.({ processed, total: includedFiles.length });
+				if (!finished) {
+					await yieldToInterface(options.signal);
+					lastYield = performance.now();
+				}
+			}
 		}
 
 		this.contentCache.prune(includedPaths);
